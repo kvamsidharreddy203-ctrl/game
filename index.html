@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cricket Live — Arena</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --green: #00e676; --green-glow: rgba(0, 230, 118, 0.4);
+      --gold: #ffd600; --red: #ff1744; --blue: #00b0ff;
+      --bg: #0a0f0a; --bg2: #111811; --bg3: #182018;
+      --panel: rgba(26, 34, 26, 0.85); --border: #2a3a2a; 
+      --text: #e8f5e9; --muted: #6a8a6a;
+      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body { 
+      font-family: 'Rajdhani', sans-serif; 
+      background: var(--bg); 
+      color: var(--text); 
+      min-height: 100vh; 
+      overflow-x: hidden;
+      background-image: radial-gradient(circle at 50% 0%, #0d2e0d 0%, transparent 60%), linear-gradient(0deg, var(--bg) 0%, var(--bg2) 100%);
+    }
+
+    /* CRT Effect */
+    body::after {
+      content: ''; position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,230,118,0.015) 2px, rgba(0,230,118,0.015) 4px);
+      pointer-events: none; z-index: 9999;
+    }
+
+    .screen { display: none; min-height: 100vh; width: 100%; opacity: 0; transition: opacity 0.4s ease; }
+    .screen.active { display: flex; flex-direction: column; opacity: 1; }
+
+    .logo h1 {
+      font-family: 'Bebas Neue', cursive; font-size: clamp(3rem, 10vw, 6rem);
+      letter-spacing: 6px; line-height: 1; text-align: center; margin-top: 2rem;
+      background: linear-gradient(135deg, #fff, var(--green), var(--gold));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 15px var(--green-glow));
+    }
+
+    .panel {
+      background: var(--panel); backdrop-filter: blur(12px);
+      padding: 2rem; border: 1px solid var(--border);
+      border-radius: 12px; margin: 2rem auto; width: 90%; max-width: 450px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+    }
+
+    .input-group { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .input-group label { font-size: 0.9rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    
+    input[type="text"], select, input[type="password"] {
+      width: 100%; padding: 1rem; background: var(--bg); border: 1px solid var(--border);
+      color: var(--green); font-family: 'Share Tech Mono', monospace; font-size: 1.2rem; 
+      border-radius: 6px; outline: none; transition: var(--transition);
+    }
+    input[type="text"]:focus, select:focus, input[type="password"]:focus { border-color: var(--green); box-shadow: 0 0 10px var(--green-glow); }
+
+    button.primary-btn {
+      width: 100%; background: var(--green); color: var(--bg); border: none; padding: 1.2rem;
+      font-family: 'Bebas Neue', cursive; font-size: 1.8rem; letter-spacing: 2px; 
+      border-radius: 6px; cursor: pointer; transition: var(--transition);
+    }
+    button.primary-btn:hover { background: var(--gold); transform: translateY(-3px); box-shadow: 0 5px 20px rgba(255, 214, 0, 0.4); }
+    button.primary-btn.blue { background: var(--blue); color: #fff; }
+    button.primary-btn.blue:hover { background: #40c4ff; box-shadow: 0 5px 20px rgba(0, 176, 255, 0.4); }
+
+    .tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 2rem; }
+    .tab-btn {
+      flex: 1; background: transparent; border: none; color: var(--muted); padding: 1rem; 
+      font-family: 'Bebas Neue', cursive; font-size: 1.3rem; cursor: pointer; 
+      border-bottom: 2px solid transparent; margin-bottom: -2px; transition: var(--transition);
+    }
+    .tab-btn.active { color: var(--green); border-bottom-color: var(--green); }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+
+    #lobby { align-items: center; justify-content: center; }
+    .room-code-display {
+      font-family: 'Share Tech Mono', monospace; font-size: 3.5rem; color: var(--gold); 
+      text-align: center; margin: 1rem 0 0.5rem 0; letter-spacing: 8px; background: var(--bg2); 
+      padding: 1rem; border-radius: 8px; border: 1px dashed var(--border);
+    }
+    .room-password-display {
+      font-family: 'Share Tech Mono', monospace; font-size: 1.2rem; color: var(--muted);
+      text-align: center; margin-bottom: 1rem;
+    }
+    
+    .player-list { list-style: none; margin: 2rem 0; background: var(--bg3); border-radius: 6px; padding: 1rem; border: 1px solid var(--border); }
+    .player-list li { padding: 1rem; border-bottom: 1px solid var(--border); font-size: 1.2rem; display: flex; justify-content: space-between; align-items: center; }
+    .player-list li:last-child { border-bottom: none; }
+    .player-actions { display: flex; align-items: center; gap: 10px; }
+    .kick-btn {
+      background: transparent; border: none; color: var(--red);
+      font-size: 1.2rem; cursor: pointer; transition: transform 0.2s;
+    }
+    .kick-btn:hover { transform: scale(1.2); }
+
+    #game { padding: 2rem; max-width: 800px; margin: 0 auto; }
+    .game-header { display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1rem;}
+    
+    .scoreboard {
+      background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 1.5rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;
+    }
+    .score-block { text-align: center; }
+    .score-label { color: var(--muted); font-size: 1rem; text-transform: uppercase; }
+    .score-value { font-family: 'Share Tech Mono', monospace; font-size: 3rem; color: var(--green); }
+    .score-value.overs { color: var(--gold); font-size: 2rem; }
+    
+    .status-panel {
+      text-align: center; padding: 1rem; background: rgba(255, 214, 0, 0.1);
+      border: 1px dashed var(--gold); border-radius: 6px; margin-bottom: 2rem;
+      color: var(--gold); font-size: 1.2rem; letter-spacing: 1px;
+    }
+
+    .controls-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 2rem; }
+    .play-btn {
+      background: var(--bg3); border: 2px solid var(--border); color: var(--text);
+      padding: 1.5rem; font-family: 'Share Tech Mono', monospace; font-size: 2rem;
+      border-radius: 8px; cursor: pointer; transition: var(--transition);
+    }
+    .play-btn:hover:not(:disabled) { border-color: var(--green); color: var(--green); transform: scale(1.05); }
+
+    .action-log {
+      background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+      padding: 1rem; height: 150px; overflow-y: auto; font-family: 'Share Tech Mono', monospace;
+    }
+    .log-entry { margin-bottom: 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.5rem; }
+    .log-entry.out { color: var(--red); }
+    .log-entry.run { color: var(--green); }
+    .log-entry.six { color: #fff; text-shadow: 0 0 10px var(--gold); font-weight: bold; }
+    .log-entry.muted { color: var(--muted); }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+  </style>
+</head>
+<body>
+
+  <!-- 1. HOME SCREEN -->
+  <div id="home" class="screen active">
+    <div class="logo"><h1>CRICKET LIVE</h1></div>
+    
+    <div class="panel">
+      <div class="input-group">
+        <label>YOUR ALIAS</label>
+        <input type="text" id="playerName" placeholder="e.g. MasterBlaster" autocomplete="off">
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-target="botTab">VS BOT</button>
+        <button class="tab-btn" data-target="createTab">HOST FRIEND</button>
+        <button class="tab-btn" data-target="joinTab">JOIN FRIEND</button>
+      </div>
+
+      <!-- BOT MODE -->
+      <div id="botTab" class="tab-content active">
+        <div class="input-group">
+          <label>MATCH FORMAT (OVERS)</label>
+          <select id="botOversSelect">
+            <option value="2">2 Overs</option>
+            <option value="5" selected>5 Overs</option>
+          </select>
+        </div>
+        <button id="startBotBtn" class="primary-btn blue">START BOT MATCH</button>
+      </div>
+
+      <!-- HOST FRIEND -->
+      <div id="createTab" class="tab-content">
+        <div class="input-group">
+          <label>MATCH FORMAT (OVERS)</label>
+          <select id="oversSelect">
+            <option value="2">2 Overs</option>
+            <option value="5" selected>5 Overs</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>ROOM PASSWORD (OPTIONAL)</label>
+          <input type="text" id="hostPassword" placeholder="Leave blank for open room" autocomplete="off">
+        </div>
+        <button id="createBtn" class="primary-btn">CREATE ROOM</button>
+      </div>
+
+      <!-- JOIN FRIEND -->
+      <div id="joinTab" class="tab-content">
+        <div class="input-group">
+          <label>ROOM CODE</label>
+          <input type="text" id="roomInput" placeholder="Enter 6-digit code" maxlength="6" style="text-transform: uppercase;">
+        </div>
+        <div class="input-group">
+          <label>ROOM PASSWORD</label>
+          <input type="password" id="joinPassword" placeholder="Enter password (if required)" autocomplete="off">
+        </div>
+        <button id="joinBtn" class="primary-btn">JOIN ROOM</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. LOBBY SCREEN -->
+  <div id="lobby" class="screen">
+    <div class="logo"><h1>MATCH LOBBY</h1></div>
+    <div class="panel" style="max-width: 600px;">
+      <p style="text-align: center; color: var(--muted);">SHARE CREDENTIALS WITH FRIEND</p>
+      <div class="room-code-display" id="displayRoomCode">------</div>
+      <div class="room-password-display" id="displayRoomPassword"></div>
+      
+      <ul class="player-list" id="playerList"></ul>
+      <button id="startGameBtn" class="primary-btn" style="display: none;">START MATCH</button>
+      <p id="waitingText" style="text-align: center; color: var(--gold); animation: pulse 1.5s infinite;">Waiting for Host to start...</p>
+    </div>
+  </div>
+
+  <!-- 3. GAME SCREEN -->
+  <div id="game" class="screen">
+    <div class="game-header">
+      <div style="color: var(--red); font-weight: bold; animation: pulse 2s infinite;">🔴 LIVE</div>
+      <div style="font-family: 'Share Tech Mono'; color: var(--muted);">MODE: <span id="gameModeDisplay" style="color:var(--text);">---</span></div>
+    </div>
+
+    <div class="scoreboard">
+      <div class="score-block">
+        <div class="score-label">Runs / Wickets</div>
+        <div class="score-value"><span id="uiRuns">0</span><span style="color:var(--muted); font-size:2rem;">/</span><span id="uiWickets">0</span></div>
+      </div>
+      <div class="score-block">
+        <div class="score-label">Overs</div>
+        <div class="score-value overs"><span id="uiOvers">0.0</span> <span style="color:var(--muted); font-size:1.2rem;">/ <span id="uiTotalOvers">5</span></span></div>
+      </div>
+      <div class="score-block" id="targetBlock" style="display: none;">
+        <div class="score-label">Target</div>
+        <div class="score-value overs" style="color: var(--red);" id="uiTarget">--</div>
+      </div>
+    </div>
+
+    <div class="status-panel" id="gameStatus">YOU ARE BATTING</div>
+
+    <div class="controls-grid" id="controlsGrid">
+      <button class="play-btn" onclick="GameController.playTurn(1)">1</button>
+      <button class="play-btn" onclick="GameController.playTurn(2)">2</button>
+      <button class="play-btn" onclick="GameController.playTurn(3)">3</button>
+      <button class="play-btn" onclick="GameController.playTurn(4)">4</button>
+      <button class="play-btn" onclick="GameController.playTurn(5)">5</button>
+      <button class="play-btn" onclick="GameController.playTurn(6)">6</button>
+    </div>
+
+    <div class="action-log" id="actionLog">
+      <div class="log-entry" style="color: var(--gold);">Match Started! Select a number to play.</div>
+    </div>
+  </div>
+
+  <script>
+    const GameController = {
+      state: {
+        mode: 'bot',
+        playerName: '', roomId: '', roomPassword: '', isHost: false, totalOvers: 5, players: [],
+        isBatting: true, currentInnings: 1, runs: 0, wickets: 0, balls: 0, target: null, gameOver: false
+      },
+
+      audio: {
+        six: new Audio('https://actions.google.com/sounds/v1/crowds/crowd_cheer.ogg'),
+        hit: new Audio('https://actions.google.com/sounds/v1/impacts/wood_plank_hit.ogg'),
+        out: new Audio('https://actions.google.com/sounds/v1/crowds/female_crowd_gasp.ogg')
+      },
+
+      els: {
+        screens: document.querySelectorAll('.screen'), tabs: document.querySelectorAll('.tab-btn'), tabContents: document.querySelectorAll('.tab-content'),
+        nameInput: document.getElementById('playerName'), botOversSelect: document.getElementById('botOversSelect'), oversSelect: document.getElementById('oversSelect'), 
+        roomInput: document.getElementById('roomInput'), hostPassword: document.getElementById('hostPassword'), joinPassword: document.getElementById('joinPassword'),
+        startBotBtn: document.getElementById('startBotBtn'), createBtn: document.getElementById('createBtn'), joinBtn: document.getElementById('joinBtn'), startGameBtn: document.getElementById('startGameBtn'),
+        displayRoomCode: document.getElementById('displayRoomCode'), displayRoomPassword: document.getElementById('displayRoomPassword'), playerList: document.getElementById('playerList'), waitingText: document.getElementById('waitingText'),
+        gameModeDisplay: document.getElementById('gameModeDisplay'), uiRuns: document.getElementById('uiRuns'), uiWickets: document.getElementById('uiWickets'),
+        uiOvers: document.getElementById('uiOvers'), uiTotalOvers: document.getElementById('uiTotalOvers'), uiTarget: document.getElementById('uiTarget'), targetBlock: document.getElementById('targetBlock'),
+        gameStatus: document.getElementById('gameStatus'), actionLog: document.getElementById('actionLog'), controlsGrid: document.getElementById('controlsGrid')
+      },
+
+      init() {
+        this.els.tabs.forEach(btn => btn.addEventListener('click', (e) => this.switchTab(e.target)));
+        this.els.startBotBtn.addEventListener('click', () => this.startBotMatch());
+        this.els.createBtn.addEventListener('click', () => this.handleCreate());
+        this.els.joinBtn.addEventListener('click', () => this.handleJoin());
+        this.els.startGameBtn.addEventListener('click', () => this.startFriendMatch());
+      },
+
+      playSound(type) {
+        const soundClone = this.audio[type].cloneNode();
+        soundClone.volume = 0.6; 
+        soundClone.play().catch(err => console.log("Audio play prevented by browser"));
+      },
+
+      switchTab(targetBtn) {
+        this.els.tabs.forEach(b => b.classList.remove('active'));
+        targetBtn.classList.add('active');
+        this.els.tabContents.forEach(c => c.classList.remove('active'));
+        document.getElementById(targetBtn.getAttribute('data-target')).classList.add('active');
+      },
+
+      validateName() {
+        const name = this.els.nameInput.value.trim();
+        if (!name) { alert("Please enter your Alias first!"); return null; }
+        return name;
+      },
+
+      startBotMatch() {
+        const name = this.validateName();
+        if (!name) return;
+        this.state.mode = 'bot'; this.state.totalOvers = parseInt(this.els.botOversSelect.value);
+        this.state.isBatting = Math.random() > 0.5; 
+        this.els.gameModeDisplay.textContent = "VS AI ROBOT";
+        this.els.uiTotalOvers.textContent = this.state.totalOvers;
+        this.updateGameUI(); this.navigateTo('game');
+      },
+
+      handleCreate() {
+        const name = this.validateName();
+        if (!name) return;
+        this.state.mode = 'friend'; 
+        this.state.playerName = name; 
+        this.state.isHost = true;
+        this.state.roomId = Math.random().toString(36).substring(2, 8).toUpperCase();
+        this.state.roomPassword = this.els.hostPassword.value.trim();
+        this.state.totalOvers = parseInt(this.els.oversSelect.value);
+        this.state.players = [{ name: name, isHost: true }];
+        
+        this.setupLobby();
+        // Simulating a friend joining
+        setTimeout(() => { this.state.players.push({ name: "RealFriend123", isHost: false }); this.renderPlayerList(); }, 2000);
+      },
+
+      handleJoin() {
+        const name = this.validateName();
+        if (!name) return;
+        const code = this.els.roomInput.value.trim().toUpperCase();
+        if (code.length < 6) return alert("Enter 6-digit Code");
+        
+        this.state.mode = 'friend'; 
+        this.state.playerName = name; 
+        this.state.isHost = false;
+        this.state.roomId = code; 
+        this.state.roomPassword = this.els.joinPassword.value.trim();
+        this.state.totalOvers = 5; 
+        this.state.players = [{ name: "Host", isHost: true }, { name: name, isHost: false }];
+        
+        this.setupLobby();
+        setTimeout(() => this.startFriendMatch(), 3000);
+      },
+
+      // --- NEW FEATURE: KICK PLAYER ---
+      kickPlayer(playerToKick) {
+        if (!this.state.isHost) return; // Only host can kick
+        // Filter out the player that matches the name passed in
+        this.state.players = this.state.players.filter(p => p.name !== playerToKick);
+        this.renderPlayerList();
+        
+        // Example Server Call: socket.emit('kickPlayer', { room: this.state.roomId, player: playerToKick });
+      },
+
+      setupLobby() {
+        this.els.displayRoomCode.textContent = this.state.roomId;
+        
+        if (this.state.roomPassword) {
+           this.els.displayRoomPassword.innerHTML = `PASSWORD: <span style="color:var(--red)">${this.state.roomPassword}</span>`;
+        } else {
+           this.els.displayRoomPassword.innerHTML = ``;
+        }
+
+        this.renderPlayerList();
+        this.els.startGameBtn.style.display = this.state.isHost ? 'block' : 'none';
+        this.els.waitingText.style.display = this.state.isHost ? 'none' : 'block';
+        this.navigateTo('lobby');
+      },
+
+      renderPlayerList() {
+        this.els.playerList.innerHTML = this.state.players.map(p => `
+          <li>
+            <span>${p.name} ${p.name === this.state.playerName ? '(You)' : ''}</span> 
+            <div class="player-actions">
+                <span style="color:var(--gold)">${p.isHost ? 'HOST' : 'READY'}</span>
+                ${this.state.isHost && !p.isHost ? `<button class="kick-btn" onclick="GameController.kickPlayer('${p.name}')" title="Remove Player">❌</button>` : ''}
+            </div>
+          </li>
+        `).join('');
+      },
+
+      startFriendMatch() {
+        if(this.state.players.length < 2) return alert("Waiting for friend to join...");
+        this.state.isBatting = Math.random() > 0.5;
+        this.els.gameModeDisplay.textContent = `ROOM: ${this.state.roomId}`;
+        this.els.uiTotalOvers.textContent = this.state.totalOvers;
+        this.updateGameUI(); this.navigateTo('game');
+      },
+
+      playTurn(playerChoice) {
+        if(this.state.gameOver) return;
+
+        if (this.state.mode === 'bot') {
+          const botChoice = Math.floor(Math.random() * 6) + 1;
+          this.resolveBall(playerChoice, botChoice);
+        } else {
+          this.logAction(`Waiting for friend's choice...`, "muted");
+          this.els.controlsGrid.style.pointerEvents = 'none';
+          this.els.controlsGrid.style.opacity = '0.5';
+          
+          setTimeout(() => {
+            const friendChoice = Math.floor(Math.random() * 6) + 1; 
+            this.resolveBall(playerChoice, friendChoice);
+            this.els.controlsGrid.style.pointerEvents = 'auto';
+            this.els.controlsGrid.style.opacity = '1';
+          }, 1500);
+        }
+      },
+
+      resolveBall(pChoice, oppChoice) {
+        const overFormat = `${Math.floor(this.state.balls / 6)}.${(this.state.balls % 6) + 1}`;
+
+        if (pChoice === oppChoice) {
+          this.state.wickets++; this.state.balls++;
+          this.playSound('out');
+          this.logAction(`[${overFormat}] OUT! Both chose ${pChoice}.`, "out");
+        } else {
+          const runs = this.state.isBatting ? pChoice : oppChoice;
+          this.state.runs += runs; this.state.balls++;
+          
+          if (runs === 6) {
+            this.playSound('six');
+            this.logAction(`[${overFormat}] 🏏 SIX RUNS! The crowd goes wild! (You:${pChoice}, Opp:${oppChoice})`, "six");
+          } else {
+            this.playSound('hit');
+            this.logAction(`[${overFormat}] ${this.state.isBatting ? 'You' : 'Opponent'} hit ${runs}! (You:${pChoice}, Opp:${oppChoice})`, "run");
+          }
+        }
+
+        this.checkInningsState();
+        this.updateGameUI();
+      },
+
+      checkInningsState() {
+        const totalBalls = this.state.totalOvers * 6;
+        if (this.state.currentInnings === 1 && (this.state.wickets >= 10 || this.state.balls >= totalBalls)) {
+          this.state.target = this.state.runs + 1;
+          this.logAction(`--- INNINGS OVER --- Target: ${this.state.target}`, "out");
+          this.switchInnings();
+        } else if (this.state.currentInnings === 2) {
+          if (this.state.runs >= this.state.target) this.endGame(true);
+          else if (this.state.wickets >= 10 || this.state.balls >= totalBalls) this.endGame(this.state.runs === this.state.target - 1 ? 'tie' : false);
+        }
+      },
+
+      switchInnings() {
+        this.state.currentInnings = 2; this.state.isBatting = !this.state.isBatting;
+        this.state.runs = 0; this.state.wickets = 0; this.state.balls = 0;
+        this.els.targetBlock.style.display = 'block'; this.els.uiTarget.textContent = this.state.target;
+      },
+
+      endGame(chasingWon) {
+        this.state.gameOver = true;
+        this.els.controlsGrid.style.opacity = '0.5'; this.els.controlsGrid.style.pointerEvents = 'none';
+        
+        let result = chasingWon === 'tie' ? "MATCH TIED!" : 
+                     ((this.state.isBatting && chasingWon) || (!this.state.isBatting && !chasingWon) ? "YOU WON! 🏆" : "YOU LOST! 💀");
+        
+        this.els.gameStatus.textContent = result;
+        this.logAction(`--- ${result} ---`, "run");
+      },
+
+      updateGameUI() {
+        if(this.state.gameOver) return;
+        this.els.uiRuns.textContent = this.state.runs;
+        this.els.uiWickets.textContent = this.state.wickets;
+        this.els.uiOvers.textContent = `${Math.floor(this.state.balls / 6)}.${this.state.balls % 6}`;
+        this.els.gameStatus.textContent = this.state.isBatting ? "🏏 YOU ARE BATTING" : "⚾ YOU ARE BOWLING";
+        this.els.gameStatus.style.color = this.state.isBatting ? "var(--green)" : "var(--gold)";
+      },
+
+      logAction(msg, type) {
+        const entry = document.createElement('div');
+        entry.className = `log-entry ${type}`; entry.textContent = msg;
+        this.els.actionLog.prepend(entry);
+      },
+
+      navigateTo(id) {
+        this.els.screens.forEach(s => s.classList.remove('active'));
+        setTimeout(() => document.getElementById(id).classList.add('active'), 50);
+      }
+    };
+    document.addEventListener('DOMContentLoaded', () => GameController.init());
+  </script>
+</body>
+</html>
